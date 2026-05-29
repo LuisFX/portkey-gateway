@@ -564,6 +564,7 @@ async function handleSpanLog(
 
   //find the must have values required for logging
   let providerLogConfig: LogConfig;
+  let aiModel = 'NA';
   try {
     store.incomingBody = requestBody;
     store.requestHeaders = store.incomingBody.requestHeaders || {};
@@ -908,7 +909,7 @@ async function handleSpanLog(
       : false;
 
     //fetch provider key to get azure model details
-    let aiModel = '';
+    aiModel = '';
     try {
       aiModel = await providerLogConfig.modelConfig({
         apiKey: store.providerKey,
@@ -933,6 +934,8 @@ async function handleSpanLog(
         store.incomingBody.providerOptions?.model;
       chLogObject.ai_model.value = fallbackModel || 'NA';
     }
+    aiModel = chLogObject.ai_model.value || 'NA';
+    chLogObject.ai_model.value = aiModel;
 
     requestHeadersToBeMasked.forEach((header) => {
       if (store.requestHeaders[header]) {
@@ -948,9 +951,7 @@ async function handleSpanLog(
 
     //if ai model is in modelsToSkipSavingReponseBody or if it's an embed request, then remove the response body from the log
     if (
-      (modelsToSkipSavingReponseBody[store.proxyProvider]?.includes(
-        chLogObject.ai_model.value
-      ) ||
+      (modelsToSkipSavingReponseBody[store.proxyProvider]?.includes(aiModel) ||
         store.rubeusURL === 'embed') &&
       chLogObject.is_success.value
     ) {
@@ -1050,7 +1051,7 @@ async function handleSpanLog(
       try {
         const tokens = await providerLogConfig.tokenConfig({
           env,
-          model: chLogObject.ai_model.value,
+          model: aiModel,
           reqBody: store.mappedRequestBody,
           resBody: store.responseBody,
           originalResBody: store.incomingBody.originalResponse?.body,
@@ -1108,7 +1109,7 @@ async function handleSpanLog(
         ? await getPricingConfig(
             chLogObject.ai_org.value as string,
             {
-              model: chLogObject.ai_model.value,
+              model: aiModel,
               url: store.requestURL,
               reqUnits: chLogObject.req_units?.value || 0,
               resUnits: chLogObject.res_units?.value || 0,
@@ -1168,7 +1169,7 @@ async function handleSpanLog(
     llmCostSum.inc(
       {
         provider: chLogObject.ai_org.value || 'N/A',
-        model: chLogObject.ai_model.value,
+        model: aiModel,
         method: store.requestMethod || 'N/A',
         endpoint: store.rubeusURL,
         code: store.responseStatusCode?.toString() || 'N/A',
@@ -1183,7 +1184,7 @@ async function handleSpanLog(
     llmTokenSum.inc(
       {
         provider: chLogObject.ai_org.value || 'N/A',
-        model: chLogObject.ai_model.value,
+        model: aiModel,
         method: store.requestMethod || 'N/A',
         endpoint: store.rubeusURL,
         code: store.responseStatusCode?.toString() || 'N/A',
